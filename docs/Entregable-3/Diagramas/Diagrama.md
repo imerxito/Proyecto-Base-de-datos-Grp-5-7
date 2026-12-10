@@ -17,3 +17,5 @@ El diagrama muestra las tablas y las relaciones que resultan de aplicar [el esqu
 - **detalle_factura.subtotal** es una columna generada que multiplica la cantidad por el precio unitario.
 - Los índices únicos parciales permiten como máximo una venta abierta por mesa, un turno abierto por caja y una factura vigente por venta.
 - **auth.users** representa la tabla de autenticación provista por Supabase. El esquema base crea una versión mínima si la tabla no existe.
+
+[Descargar el diagrama en PNG](modelo-eer-entrega-3.png) · [Consultar la normalización](../normalizacion.md)
