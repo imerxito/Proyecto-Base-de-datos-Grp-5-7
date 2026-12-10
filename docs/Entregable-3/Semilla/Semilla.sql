@@ -1,5 +1,13 @@
--- Datos ficticios y deterministas (sin random()): 1 jun - 30 nov 2026.
--- Ningún dato corresponde a personas o empresas reales (correos @example.com).
+-- 001_datos_semilla.sql — determinista (sin random()), 1 jun–30 nov 2026.
+-- Correos @example.com; ningún dato es real.
+--
+-- Correcciones respecto de la versión previa:
+--   1) detalle_compra: columnas explícitas.
+--   2) compra: estado='REGISTRADA' explícito.
+--   3) venta (DO): estado='Abierta' explícito.
+--   4) comanda (DO): estado='Pendiente' explícito.
+--   5) DEMO ventas: estado='Abierta' explícito.
+--   6) DEMO comandas: estado='Pendiente' explícito.
 BEGIN;
 
 INSERT INTO configuracion_negocio (id, nombre, nit, direccion, telefono, email)
@@ -22,7 +30,8 @@ INSERT INTO usuario (nombre, cedula, telefono, correo, rol) VALUES
 
 INSERT INTO seccion (nombre, orden, limite_mesas) VALUES ('Salón principal',1,10), ('Terraza',2,6), ('Segundo piso',3,6);
 INSERT INTO mesa (numero, id_seccion, capacidad)
-SELECT n, CASE WHEN n <= 10 THEN 1 WHEN n <= 16 THEN 2 ELSE 3 END, CASE WHEN n % 4 = 0 THEN 6 ELSE 4 END
+SELECT n, CASE WHEN n <= 10 THEN 1 WHEN n <= 16 THEN 2 ELSE 3 END,
+       CASE WHEN n % 4 = 0 THEN 6 ELSE 4 END
 FROM generate_series(1,20) n;
 
 INSERT INTO proveedor (documento, nombre, contacto, telefono, correo, direccion, id_categoria_ingrediente) VALUES
@@ -56,23 +65,23 @@ INSERT INTO ingrediente (codigo, nombre, id_unidad, id_categoria_ingrediente, st
  ('ING-020','Pulpa de mora',1,5,3000,20000,12);
 
 INSERT INTO producto (codigo, nombre, id_categoria, precio_venta, tipo) VALUES
- ('P-001','Empanadas x3',1,9000,'cocina'),        -- 1
- ('P-002','Patacón con queso',1,12000,'cocina'),  -- 2
- ('P-003','Chorizo con arepa',1,10000,'cocina'),  -- 3
- ('P-004','Bandeja paisa',2,32000,'cocina'),      -- 4
- ('P-005','Pechuga a la plancha',2,26000,'cocina'),-- 5
- ('P-006','Churrasco',2,38000,'cocina'),          -- 6
- ('P-007','Tilapia frita',2,30000,'cocina'),      -- 7
- ('P-008','Gaseosa',3,4500,'directo'),            -- 8
- ('P-009','Agua',3,3500,'directo'),               -- 9
- ('P-010','Cerveza',3,7000,'directo'),            -- 10
- ('P-011','Limonada natural',3,6000,'cocina'),    -- 11
- ('P-012','Jugo de mora en leche',3,8000,'cocina'),-- 12
- ('P-013','Arroz con leche',4,7000,'cocina'),     -- 13
- ('P-014','Combo almuerzo pollo',5,28000,'paquete'),-- 14
- ('P-015','Combo parrillero',5,46000,'paquete'),  -- 15
- ('P-016','Ensalada de la casa',1,11000,'cocina'),-- 16 (nueva: sin ventas)
- ('P-017','Flan de queso',4,8000,'cocina');       -- 17 (nuevo: sin ventas)
+ ('P-001','Empanadas x3',1,9000,'cocina'),
+ ('P-002','Patacón con queso',1,12000,'cocina'),
+ ('P-003','Chorizo con arepa',1,10000,'cocina'),
+ ('P-004','Bandeja paisa',2,32000,'cocina'),
+ ('P-005','Pechuga a la plancha',2,26000,'cocina'),
+ ('P-006','Churrasco',2,38000,'cocina'),
+ ('P-007','Tilapia frita',2,30000,'cocina'),
+ ('P-008','Gaseosa',3,4500,'directo'),
+ ('P-009','Agua',3,3500,'directo'),
+ ('P-010','Cerveza',3,7000,'directo'),
+ ('P-011','Limonada natural',3,6000,'cocina'),
+ ('P-012','Jugo de mora en leche',3,8000,'cocina'),
+ ('P-013','Arroz con leche',4,7000,'cocina'),
+ ('P-014','Combo almuerzo pollo',5,28000,'paquete'),
+ ('P-015','Combo parrillero',5,46000,'paquete'),
+ ('P-016','Ensalada de la casa',1,11000,'cocina'),
+ ('P-017','Flan de queso',4,8000,'cocina');
 
 INSERT INTO receta (id_producto, id_ingrediente, cantidad) VALUES
  (1,12,120),(1,1,80),(1,5,60),(1,13,30),
@@ -88,7 +97,9 @@ INSERT INTO receta (id_producto, id_ingrediente, cantidad) VALUES
  (13,10,50),(13,16,200),(13,14,30),
  (16,7,120),(16,6,100),(16,15,40),
  (17,15,60),(17,16,100),(17,14,40);
-INSERT INTO componente_combo VALUES (14,5,1),(14,8,1),(14,13,1),(15,6,1),(15,3,1),(15,10,1);
+
+INSERT INTO componente_combo (id_combo, id_producto_hijo, cantidad) VALUES
+ (14,5,1),(14,8,1),(14,13,1),(15,6,1),(15,3,1),(15,10,1);
 
 INSERT INTO caja (nombre) VALUES ('Caja principal');
 INSERT INTO impresora (nombre, direccion) VALUES ('Cocina','192.168.0.50'), ('Barra','192.168.0.51');
@@ -96,17 +107,17 @@ INSERT INTO ruta_impresion (id_categoria, id_impresora) VALUES (1,1),(2,1),(3,2)
 INSERT INTO metodo_pago_config (nombre, tipo, requiere_referencia) VALUES
  ('Efectivo','efectivo',false), ('Datáfono','tarjeta',true), ('Transferencia','transferencia',true);
 
--- Inventario inicial: queda registrado como movimiento.
+-- Inventario inicial como movimiento
 UPDATE ingrediente SET stock = stock_maximo;
 INSERT INTO movimiento_inventario (id_ingrediente, tipo, cantidad, fecha, motivo)
-SELECT id_ingrediente, 'ENTRADA', stock, timestamp '2026-06-01 07:00', 'Inventario inicial' FROM ingrediente;
+SELECT id_ingrediente, 'ENTRADA', stock, timestamp '2026-06-01 07:00', 'Inventario inicial'
+FROM ingrediente;
 
--- Simulación diaria usando las mismas funciones que usa la aplicación.
+-- Simulación diaria usando las funciones del servidor
 DO $$
 DECLARE
   d date; t timestamp; turno int; v int; c int; fac int; compra_id int; k int := 0;
   n_ventas int; j int; l int; total numeric; prop numeric; r record; p record; m int; mesero int;
-  -- productos con distinta popularidad
   carta int[] := ARRAY[4,4,4,5,5,6,7,8,8,8,8,9,10,10,10,11,11,12,1,1,2,3,13,14,14,15];
   efectivo_neto numeric;
 BEGIN
@@ -114,36 +125,55 @@ BEGIN
     INSERT INTO turno_caja (id_caja, id_usuario_apertura, fecha_apertura, monto_inicial)
     VALUES (1, 8, d + time '11:00', 200000) RETURNING id_turno_caja INTO turno;
 
-    n_ventas := CASE WHEN extract(isodow FROM d) >= 5 THEN 55 ELSE 32 END + (extract(day FROM d)::int % 7);
+    n_ventas := CASE WHEN extract(isodow FROM d) >= 5 THEN 55 ELSE 32 END
+                + (extract(day FROM d)::int % 7);
+
     FOR j IN 1..n_ventas LOOP
       k := k + 1;
       t := d + time '11:30' + (j * interval '10 minutes');
       m := 1 + (k * 7) % 20;
       mesero := 5 + k % 3;
-      INSERT INTO venta (id_mesa, personas, id_usuario, fecha_apertura)
-      VALUES (m, 1 + k % 4, mesero, t) RETURNING id_venta INTO v;
-      INSERT INTO comanda (id_venta, id_usuario, fecha_creacion) VALUES (v, mesero, t) RETURNING id_comanda INTO c;
+
+      -- FIX 3
+      INSERT INTO venta (id_mesa, personas, id_usuario, fecha_apertura, estado)
+      VALUES (m, 1 + k % 4, mesero, t, 'Abierta')
+      RETURNING id_venta INTO v;
+
+      -- FIX 4
+      INSERT INTO comanda (id_venta, id_usuario, fecha_creacion, estado)
+      VALUES (v, mesero, t, 'Pendiente')
+      RETURNING id_comanda INTO c;
+
       FOR l IN 1..(1 + k % 4) LOOP
         INSERT INTO detalle_comanda (id_comanda, id_producto, cantidad)
-        VALUES (c, carta[1 + (k * 11 + l * 5 + k / 13) % array_length(carta,1)], 1 + (k + l) % 5 / 4);
+        VALUES (c, carta[1 + (k * 11 + l * 5 + k / 13) % array_length(carta,1)],
+                1 + (k + l) % 5 / 4);
       END LOOP;
-      UPDATE comanda SET estado = 'Entregada', fecha_despachada = t + interval '18 minutes' WHERE id_comanda = c;
+      UPDATE comanda SET estado = 'Entregada',
+                         fecha_despachada = t + interval '18 minutes'
+      WHERE id_comanda = c;
 
       total := fn_total_venta(v);
-      prop := CASE WHEN k % 5 = 0 THEN round(total * 0.1, -2) ELSE 0 END;
+      prop  := CASE WHEN k % 5 = 0 THEN round(total * 0.1, -2) ELSE 0 END;
       total := total + prop;
       fac := CASE
-        WHEN k % 17 = 0 THEN fn_facturar_venta(v, 8, turno, floor(total/2), total - floor(total/2), 0, 0, prop, t + interval '50 minutes')
-        WHEN k % 10 < 5 THEN fn_facturar_venta(v, 8, turno, total, 0, 0, 0, prop, t + interval '50 minutes')
-        WHEN k % 10 < 8 THEN fn_facturar_venta(v, 8, turno, 0, total, 0, 0, prop, t + interval '50 minutes')
-        ELSE fn_facturar_venta(v, 8, turno, 0, 0, total, 0, prop, t + interval '50 minutes')
+        WHEN k % 17 = 0 THEN fn_facturar_venta(v, 8, turno,
+                                floor(total/2), total - floor(total/2), 0, 0, prop,
+                                t + interval '50 minutes')
+        WHEN k % 10 < 5 THEN fn_facturar_venta(v, 8, turno,
+                                total, 0, 0, 0, prop, t + interval '50 minutes')
+        WHEN k % 10 < 8 THEN fn_facturar_venta(v, 8, turno,
+                                0, total, 0, 0, prop, t + interval '50 minutes')
+        ELSE              fn_facturar_venta(v, 8, turno,
+                                0, 0, total, 0, prop, t + interval '50 minutes')
       END;
     END LOOP;
 
-    -- Reposición: si el consumo del día dejaría un ingrediente bajo, se compra antes.
+    -- Reposición diaria
     FOR r IN
-      SELECT i.id_ingrediente, i.stock, i.stock_maximo, i.stock_minimo, i.precio_referencia,
-             i.id_categoria_ingrediente, sum(x.cantidad * dc.cantidad) AS usado
+      SELECT i.id_ingrediente, i.stock, i.stock_maximo, i.stock_minimo,
+             i.precio_referencia, i.id_categoria_ingrediente,
+             sum(x.cantidad * dc.cantidad) AS usado
       FROM comanda co
       JOIN detalle_comanda dc USING (id_comanda)
       JOIN v_consumo_producto x USING (id_producto)
@@ -153,11 +183,22 @@ BEGIN
       ORDER BY i.id_ingrediente
     LOOP
       IF r.stock - r.usado < r.stock_minimo * 1.2 THEN
-        INSERT INTO compra (id_proveedor, fecha, factura)
-        SELECT id_proveedor, d + time '09:00', 'FC-' || to_char(d,'MMDD') || '-' || r.id_ingrediente
-        FROM proveedor WHERE id_categoria_ingrediente = r.id_categoria_ingrediente ORDER BY id_proveedor LIMIT 1
+        -- FIX 2
+        INSERT INTO compra (id_proveedor, fecha, factura, estado)
+        SELECT id_proveedor, d + time '09:00',
+               'FC-' || to_char(d,'MMDD') || '-' || r.id_ingrediente,
+               'REGISTRADA'
+        FROM proveedor
+        WHERE id_categoria_ingrediente = r.id_categoria_ingrediente
+        ORDER BY id_proveedor
+        LIMIT 1
         RETURNING id_compra INTO compra_id;
-        INSERT INTO detalle_compra VALUES (compra_id, r.id_ingrediente, r.stock_maximo - r.stock + r.usado, r.precio_referencia);
+
+        -- FIX 1
+        INSERT INTO detalle_compra (id_compra, id_ingrediente, cantidad, precio_aplicado)
+        VALUES (compra_id, r.id_ingrediente,
+                r.stock_maximo - r.stock + r.usado, r.precio_referencia);
+
         PERFORM fn_recibir_compra(compra_id, NULL, NULL, d + time '09:30');
       END IF;
       UPDATE ingrediente SET stock = stock - r.usado WHERE id_ingrediente = r.id_ingrediente;
@@ -165,10 +206,15 @@ BEGIN
       VALUES (r.id_ingrediente, 'SALIDA', r.usado, d + time '22:00', 'Consumo del día');
     END LOOP;
 
-    -- Nómina quincenal por transferencia.
+    -- Nómina quincenal
     IF extract(day FROM d) IN (15, 30) THEN
-      FOR p IN SELECT id_usuario, CASE rol WHEN 'Administrador' THEN 1400000 WHEN 'Cocinero' THEN 1000000 ELSE 850000 END AS base
-               FROM usuario WHERE rol <> 'Dueno' ORDER BY id_usuario LOOP
+      FOR p IN
+        SELECT id_usuario,
+               CASE rol WHEN 'Administrador' THEN 1400000
+                        WHEN 'Cocinero'      THEN 1000000
+                        ELSE 850000 END AS base
+        FROM usuario WHERE rol <> 'Dueno' ORDER BY id_usuario
+      LOOP
         INSERT INTO pago_nomina (id_usuario, id_turno_caja, monto_base, bono, monto_total, metodo_pago, fecha)
         VALUES (p.id_usuario, turno, p.base, 0, p.base, 'transferencia', d + time '21:00');
         INSERT INTO historial_caja (id_turno_caja, id_usuario, metodo_pago, tipo_pago, monto, descripcion, fecha_movimiento)
@@ -177,29 +223,49 @@ BEGIN
     END IF;
 
     SELECT 200000 + coalesce(sum(CASE tipo_pago WHEN 'ingreso' THEN monto ELSE -monto END), 0)
-      INTO efectivo_neto FROM historial_caja WHERE id_turno_caja = turno AND metodo_pago = 'efectivo';
-    PERFORM fn_cerrar_turno(turno, 8, efectivo_neto - CASE WHEN extract(day FROM d)::int % 11 = 0 THEN 5000 ELSE 0 END,
-                            d + time '23:00');
+      INTO efectivo_neto
+      FROM historial_caja WHERE id_turno_caja = turno AND metodo_pago = 'efectivo';
+    PERFORM fn_cerrar_turno(turno, 8,
+              efectivo_neto - CASE WHEN extract(day FROM d)::int % 11 = 0 THEN 5000 ELSE 0 END,
+              d + time '23:00');
   END LOOP;
 END $$;
 
--- Merma que deja dos ingredientes bajo el mínimo (para la consulta de reposición).
+-- Merma: deja 2 ingredientes bajo el mínimo (para C7)
 INSERT INTO movimiento_inventario (id_ingrediente, tipo, cantidad, fecha, motivo)
-SELECT id_ingrediente, 'SALIDA', stock - round(stock_minimo / 2), timestamp '2026-11-30 23:30', 'Merma por falla de nevera'
-FROM ingrediente WHERE id_ingrediente IN (3, 15) AND stock > stock_minimo / 2;
-UPDATE ingrediente SET stock = round(stock_minimo / 2) WHERE id_ingrediente IN (3, 15) AND stock > stock_minimo / 2;
+SELECT id_ingrediente, 'SALIDA', stock - round(stock_minimo / 2),
+       timestamp '2026-11-30 23:30', 'Merma por falla de nevera'
+FROM ingrediente
+WHERE id_ingrediente IN (3, 15) AND stock > stock_minimo / 2;
 
--- Estado "en vivo" para la demostración: turno abierto y dos mesas ocupadas.
+UPDATE ingrediente SET stock = round(stock_minimo / 2)
+WHERE id_ingrediente IN (3, 15) AND stock > stock_minimo / 2;
+
+-- Estado "en vivo" para la demostración
 INSERT INTO turno_caja (id_caja, id_usuario_apertura, fecha_apertura, monto_inicial)
 VALUES (1, 8, '2026-12-01 11:00', 200000);
-INSERT INTO venta (id_mesa, cliente, personas, id_usuario, fecha_apertura, observacion) VALUES
- (3,'Cliente General',2,5,'2026-12-01 12:00','DEMO-A'), (12,'Cliente General',4,6,'2026-12-01 12:10','DEMO-B');
+
+-- FIX 5
+INSERT INTO venta (id_mesa, cliente, personas, id_usuario, fecha_apertura, observacion, estado) VALUES
+ (3, 'Cliente General', 2, 5, '2026-12-01 12:00', 'DEMO-A', 'Abierta'),
+ (12,'Cliente General', 4, 6, '2026-12-01 12:10', 'DEMO-B', 'Abierta');
+
 UPDATE mesa SET estado = 'Ocupada', id_usuario = 5 WHERE id_mesa = 3;
 UPDATE mesa SET estado = 'Ocupada', id_usuario = 6 WHERE id_mesa = 12;
-INSERT INTO comanda (id_venta, id_usuario) SELECT id_venta, id_usuario FROM venta WHERE observacion LIKE 'DEMO-%' ORDER BY id_venta;
+
+-- FIX 6
+INSERT INTO comanda (id_venta, id_usuario, estado)
+SELECT id_venta, id_usuario, 'Pendiente'
+FROM venta
+WHERE observacion LIKE 'DEMO-%'
+ORDER BY id_venta;
+
 INSERT INTO detalle_comanda (id_comanda, id_producto, cantidad)
 SELECT c.id_comanda, x.prod, x.cant
-FROM comanda c JOIN venta v USING (id_venta)
-JOIN (VALUES ('DEMO-A',4,2),('DEMO-A',8,2),('DEMO-B',14,3),('DEMO-B',10,2)) AS x(obs,prod,cant) ON x.obs = v.observacion;
+FROM comanda c
+JOIN venta v USING (id_venta)
+JOIN (VALUES ('DEMO-A',4,2),('DEMO-A',8,2),('DEMO-B',14,3),('DEMO-B',10,2))
+     AS x(obs, prod, cant) ON x.obs = v.observacion;
+
 COMMIT;
 ANALYZE;

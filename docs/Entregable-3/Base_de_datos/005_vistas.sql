@@ -1,3 +1,5 @@
+-- 005: vistas analíticas. Dependen de detalle_factura.subtotal (generada en 002).
+
 CREATE VIEW public.v_analisis_ventas AS
 SELECT f.id_factura, f.fecha_emision, f.metodo_pago, f.estado,
        f.id_mesa, s.nombre AS seccion, v.personas,

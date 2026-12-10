@@ -1,5 +1,4 @@
--- 001: esquema base (el implementado en la Entrega 2).
--- No se edita: las correcciones van en 002.
+-- 001: esquema base.
 -- auth.users la provee Supabase; en PostgreSQL puro se crea un sustituto mínimo.
 CREATE SCHEMA IF NOT EXISTS auth;
 DO $$ BEGIN

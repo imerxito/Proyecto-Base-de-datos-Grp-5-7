@@ -15,7 +15,7 @@ FROM (
 ) x
 GROUP BY id_producto, id_ingrediente;
 
--- 3. FUNCIONES (Usadas internamente y en consultas)
+-- 3. FUNCIONES
 CREATE FUNCTION fn_total_venta(p_id_venta int) RETURNS numeric
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(sum(d.cantidad * p.precio_venta), 0)
@@ -137,11 +137,11 @@ BEGIN
 
   UPDATE ingrediente i SET stock = i.stock + d.cantidad, precio_referencia = d.precio_aplicado
   FROM detalle_compra d WHERE d.id_compra = p_id_compra AND d.id_ingrediente = i.id_ingrediente;
-  
+
   INSERT INTO movimiento_inventario (id_ingrediente, tipo, cantidad, fecha, motivo)
   SELECT id_ingrediente, 'ENTRADA', cantidad, p_fecha, 'Compra #' || p_id_compra
   FROM detalle_compra WHERE id_compra = p_id_compra;
-  
+
   UPDATE compra SET estado = 'RECIBIDA', total = v_total WHERE id_compra = p_id_compra;
 
   IF p_id_turno IS NOT NULL THEN
@@ -177,7 +177,7 @@ BEGIN
   RETURN v_dif;
 END $$;
 
--- 4. PROCEDIMIENTOS DE NEGOCIO (Ejecutables con CALL)
+-- 4. PROCEDIMIENTOS DE NEGOCIO
 CREATE OR REPLACE PROCEDURE pr_preparar_comanda(p_id_comanda int)
 LANGUAGE plpgsql AS $$
 BEGIN

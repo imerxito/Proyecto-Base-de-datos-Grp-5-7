@@ -47,7 +47,6 @@ ALTER TABLE ingrediente ADD CONSTRAINT ingrediente_rango_check CHECK (stock_maxi
 ALTER TABLE reporte ADD CONSTRAINT reporte_fechas_check CHECK (fecha_fin >= fecha_inicio);
 
 -- 5. factura.id_mesa e historial_mesa.id_mesa dependen también de id_venta:
---    se conservan como dato histórico, pero ya no pueden contradecir a la venta.
 ALTER TABLE venta ADD CONSTRAINT venta_id_mesa_unq UNIQUE (id_venta, id_mesa);
 ALTER TABLE factura ADD CONSTRAINT factura_venta_mesa_fkey
   FOREIGN KEY (id_venta, id_mesa) REFERENCES venta (id_venta, id_mesa) ON UPDATE CASCADE;
@@ -59,8 +58,7 @@ CREATE UNIQUE INDEX venta_una_abierta_por_mesa ON venta (id_mesa) WHERE estado =
 CREATE UNIQUE INDEX turno_uno_abierto_por_caja ON turno_caja (id_caja) WHERE estado = 'Abierto';
 CREATE UNIQUE INDEX factura_una_vigente_por_venta ON factura (id_venta) WHERE estado <> 'Anulada';
 
--- 7. Políticas de borrado explícitas. Por defecto RESTRICT;
---    CASCADE para entidades débiles; SET NULL para asignaciones opcionales.
+-- 7. Políticas de borrado explícitas.
 DO $$
 DECLARE r record; politica text; def text;
 BEGIN
