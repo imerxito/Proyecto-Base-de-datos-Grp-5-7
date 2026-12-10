@@ -1,6 +1,10 @@
--- 003: lógica de negocio en el servidor.
+-- 003: lógica de negocio en el servidor (Funciones y Procedimientos).
 
--- Ingredientes que consume UNA unidad de cada producto (expande los combos).
+-- 1. Función de apoyo
+CREATE FUNCTION num_nonzero_pagos(VARIADIC montos numeric[]) RETURNS int
+LANGUAGE sql IMMUTABLE AS $$ SELECT count(*)::int FROM unnest(montos) m WHERE m > 0 $$;
+
+-- 2. Vista base para cálculos de inventario
 CREATE VIEW v_consumo_producto AS
 SELECT id_producto, id_ingrediente, sum(cantidad) AS cantidad
 FROM (
@@ -11,7 +15,7 @@ FROM (
 ) x
 GROUP BY id_producto, id_ingrediente;
 
--- F1 (SQL): total a cobrar de una venta según sus comandas y el precio vigente.
+-- 3. FUNCIONES (Usadas internamente y en consultas)
 CREATE FUNCTION fn_total_venta(p_id_venta int) RETURNS numeric
 LANGUAGE sql STABLE AS $$
   SELECT coalesce(sum(d.cantidad * p.precio_venta), 0)
@@ -21,7 +25,6 @@ LANGUAGE sql STABLE AS $$
   WHERE c.id_venta = p_id_venta;
 $$;
 
--- F2 (PL/pgSQL): costo de materia prima de un producto, incluidos combos.
 CREATE FUNCTION fn_costo_producto(p_id_producto int) RETURNS numeric
 LANGUAGE plpgsql STABLE AS $$
 DECLARE v_costo numeric;
@@ -32,10 +35,9 @@ BEGIN
   SELECT sum(v.cantidad * i.precio_referencia) INTO v_costo
   FROM v_consumo_producto v JOIN ingrediente i USING (id_ingrediente)
   WHERE v.id_producto = p_id_producto;
-  RETURN round(v_costo, 2);   -- NULL = sin receta registrada (no es costo cero)
+  RETURN round(v_costo, 2);
 END $$;
 
--- F3 / transacción: enviar una comanda a cocina descontando inventario (todo o nada).
 CREATE FUNCTION fn_preparar_comanda(p_id_comanda int) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE v_estado text; r record;
@@ -51,7 +53,7 @@ BEGIN
     FROM detalle_comanda d JOIN v_consumo_producto v USING (id_producto)
     WHERE d.id_comanda = p_id_comanda
     GROUP BY v.id_ingrediente
-    ORDER BY v.id_ingrediente          -- orden fijo de bloqueo: evita interbloqueos
+    ORDER BY v.id_ingrediente
   LOOP
     UPDATE ingrediente SET stock = stock - r.requerido
     WHERE id_ingrediente = r.id_ingrediente AND stock >= r.requerido;
@@ -66,7 +68,6 @@ BEGIN
   UPDATE comanda SET estado = 'En preparación' WHERE id_comanda = p_id_comanda;
 END $$;
 
--- F4 / transacción principal: cobrar una venta (factura + detalle + caja + venta + mesa).
 CREATE FUNCTION fn_facturar_venta(
   p_id_venta int, p_id_usuario int, p_id_turno int,
   p_efectivo numeric DEFAULT 0, p_tarjeta numeric DEFAULT 0, p_transferencia numeric DEFAULT 0,
@@ -94,7 +95,6 @@ BEGIN
     WHEN p_transferencia > 0 THEN 'transferencia'
     ELSE 'efectivo' END;
 
-  -- Si los pagos no suman el total, factura_pagos_check aborta toda la operación.
   INSERT INTO factura (id_venta, id_mesa, id_usuario, cliente, fecha_emision, subtotal, descuento,
     propina, total_pagar, metodo_pago, monto_efectivo, monto_tarjeta, monto_transferencia)
   VALUES (p_id_venta, v_venta.id_mesa, p_id_usuario, v_venta.cliente, p_fecha, v_subtotal, p_descuento,
@@ -103,11 +103,8 @@ BEGIN
 
   INSERT INTO detalle_factura (id_factura, id_producto, cantidad, precio_unitario)
   SELECT v_id, d.id_producto, sum(d.cantidad), p.precio_venta
-  FROM comanda c
-  JOIN detalle_comanda d USING (id_comanda)
-  JOIN producto p USING (id_producto)
-  WHERE c.id_venta = p_id_venta
-  GROUP BY d.id_producto, p.precio_venta;
+  FROM comanda c JOIN detalle_comanda d USING (id_comanda) JOIN producto p USING (id_producto)
+  WHERE c.id_venta = p_id_venta GROUP BY d.id_producto, p.precio_venta;
 
   INSERT INTO historial_caja (id_turno_caja, id_usuario, id_factura, metodo_pago, tipo_pago, monto, descripcion, fecha_movimiento)
   SELECT p_id_turno, p_id_usuario, v_id, m.metodo, 'ingreso', m.monto, 'Factura #' || v_id, p_fecha
@@ -124,10 +121,6 @@ BEGIN
   RETURN v_id;
 END $$;
 
-CREATE FUNCTION num_nonzero_pagos(VARIADIC montos numeric[]) RETURNS int
-LANGUAGE sql IMMUTABLE AS $$ SELECT count(*)::int FROM unnest(montos) m WHERE m > 0 $$;
-
--- F5 / transacción: recibir una compra (inventario + movimientos + egreso opcional).
 CREATE FUNCTION fn_recibir_compra(
   p_id_compra int, p_id_turno int DEFAULT NULL, p_id_usuario int DEFAULT NULL,
   p_fecha timestamp DEFAULT localtimestamp
@@ -144,9 +137,11 @@ BEGIN
 
   UPDATE ingrediente i SET stock = i.stock + d.cantidad, precio_referencia = d.precio_aplicado
   FROM detalle_compra d WHERE d.id_compra = p_id_compra AND d.id_ingrediente = i.id_ingrediente;
+  
   INSERT INTO movimiento_inventario (id_ingrediente, tipo, cantidad, fecha, motivo)
   SELECT id_ingrediente, 'ENTRADA', cantidad, p_fecha, 'Compra #' || p_id_compra
   FROM detalle_compra WHERE id_compra = p_id_compra;
+  
   UPDATE compra SET estado = 'RECIBIDA', total = v_total WHERE id_compra = p_id_compra;
 
   IF p_id_turno IS NOT NULL THEN
@@ -155,7 +150,6 @@ BEGIN
   END IF;
 END $$;
 
--- F6: cierre y arqueo del turno a partir del historial (excluye facturas anuladas).
 CREATE FUNCTION fn_cerrar_turno(
   p_id_turno int, p_id_usuario int, p_monto_final numeric, p_fecha timestamp DEFAULT localtimestamp
 ) RETURNS numeric
@@ -181,4 +175,31 @@ BEGIN
     total_generado=ef+ta+tr, egresos_totales=eg, diferencia=v_dif
   WHERE id_turno_caja = p_id_turno;
   RETURN v_dif;
+END $$;
+
+-- 4. PROCEDIMIENTOS DE NEGOCIO (Ejecutables con CALL)
+CREATE OR REPLACE PROCEDURE pr_preparar_comanda(p_id_comanda int)
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM comanda WHERE id_comanda = p_id_comanda) THEN
+    RAISE EXCEPTION 'La comanda % no existe', p_id_comanda;
+  END IF;
+  PERFORM fn_preparar_comanda(p_id_comanda);
+END $$;
+
+CREATE OR REPLACE PROCEDURE pr_facturar_venta(
+  p_id_venta int, p_id_usuario int, p_id_turno int,
+  p_efectivo numeric DEFAULT 0, p_tarjeta numeric DEFAULT 0, p_transferencia numeric DEFAULT 0,
+  p_descuento numeric DEFAULT 0, p_propina numeric DEFAULT 0,
+  p_fecha timestamp DEFAULT localtimestamp
+)
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM venta WHERE id_venta = p_id_venta) THEN
+    RAISE EXCEPTION 'La venta % no existe', p_id_venta;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM turno_caja WHERE id_turno_caja = p_id_turno AND estado = 'Abierto') THEN
+    RAISE EXCEPTION 'El turno de caja % no está abierto', p_id_turno;
+  END IF;
+  PERFORM fn_facturar_venta(p_id_venta, p_id_usuario, p_id_turno, p_efectivo, p_tarjeta, p_transferencia, p_descuento, p_propina, p_fecha);
 END $$;
